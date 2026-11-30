@@ -1,0 +1,6 @@
+# Launcher widgets and notification PendingIntents can retain serialized enums across upgrades.
+-keep,allowoptimization enum de.jeisfeld.randomimage.widgets.GenericWidget$UpdateType { *; }
+-keep,allowoptimization enum de.jeisfeld.randomimage.notifications.NotificationUtil$NotificationType { *; }
+
+# Samsung firmware provides this class. SystemUtil.hasSamsungApi() gates S Pen setup.
+-dontwarn com.samsung.android.feature.SemFloatingFeature

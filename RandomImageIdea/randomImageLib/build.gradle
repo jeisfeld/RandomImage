@@ -5,6 +5,7 @@ android {
     buildToolsVersion = '35.0.0'
 
     defaultConfig {
+        consumerProguardFiles "consumer-rules.pro"
         minSdk 23
         compileOptions {
             sourceCompatibility JavaVersion.VERSION_11

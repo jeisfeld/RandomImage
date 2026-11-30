@@ -148,8 +148,16 @@ public class WidgetBehaviorTest extends AndroidAppTest {
 	private void assertNextButton(final View widget, final int id, final Class<?> receiver) {
 		View button = widget.findViewById(R.id.buttonNextImage);
 		assertEquals(Gravity.RIGHT, horizontalGravity(button));
+		// Robolectric also delivers this explicit broadcast to other widgets with the same intent filter.
+		var app = shadowOf(RuntimeEnvironment.getApplication());
+		for (var registration : app.getRegisteredReceivers()) {
+			var registeredReceiver = registration.getBroadcastReceiver();
+			if (registeredReceiver instanceof GenericWidget && !receiver.isInstance(registeredReceiver)) {
+				registration.getContext().unregisterReceiver(registeredReceiver);
+			}
+		}
 		assertTrue(button.performClick());
-		Intent update = shadowOf(RuntimeEnvironment.getApplication()).getBroadcastIntents().stream()
+		Intent update = app.getBroadcastIntents().stream()
 				.filter(intent -> new ComponentName(context, receiver).equals(intent.getComponent()))
 				.filter(intent -> GenericWidget.UpdateType.NEW_IMAGE_BY_USER.equals(
 						intent.getSerializableExtra(GenericWidget.EXTRA_UPDATE_TYPE)))

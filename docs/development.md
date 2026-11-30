@@ -5,7 +5,7 @@
 Open `RandomImageIdea/` in Android Studio or use it as the Gradle working directory. The root-level `RandomImage/`, `RandomImageLib/`, and `RandomImagePro/` directories contain legacy Eclipse project metadata.
 
 - Use a full JDK 21 and Gradle 9.6.0, the versions verified in the cloud environment. The Java sources target Java 11. Use the installed Gradle executable because the checkout lacks the wrapper JAR and properties.
-- Install Android SDK Platform 37 (`platforms;android-37.0`) and Build Tools 36.0.0. Android Gradle Plugin 9.4.1 selects Build Tools 36.0.0 because the version declared by the modules is below its minimum. Both apps support API 23 and newer and target API 37.
+- Install Android SDK Platform 37 (`platforms;android-37.0`) and Build Tools 36.0.0. Android Gradle Plugin 9.5.3 selects Build Tools 36.0.0 because the version declared by the modules is below its minimum. Both apps support API 23 and newer and target API 37.
 - Set `ANDROID_HOME` to the installed SDK. On a local machine, Android Studio can also set `sdk.dir` in `RandomImageIdea/local.properties`. The checked-in value points to a Windows SDK location. Keep machine-specific changes out of commits.
 - Dependency resolution uses Google Maven and Maven Central. The three JARs under `randomImageLib/libs/` are checked in.
 
@@ -27,6 +27,20 @@ Copy either debug APK to a test device with `adb install -r <apk>`, then open th
 | `randomImageLib` | Shared Android library | Built into both APKs |
 
 The app modules supply the version, branding, and `has_premium` resource. Most Java code, resources, permissions, and Android component declarations live in the shared library. [Shared Android manifest](../RandomImageIdea/randomImageLib/src/main/AndroidManifest.xml)
+
+### Optimized release builds
+
+Both app modules use R8 for code shrinking, optimization, and obfuscation. Release builds also shrink resources. Debug builds and the local test suite use unminified code.
+
+Run the release build from `RandomImageIdea/`.
+
+```sh
+gradle :randomImage:assembleRelease :randomImagePro:assembleRelease
+```
+
+Find the APKs under each app module's `build/outputs/apk/release/` directory. The checkout builds unsigned release APKs. Sign a copy for device testing, then run the device smoke tests below against that copy. Keep each release's `build/outputs/mapping/release/mapping.txt` with its APK so stack traces can be retraced.
+
+The shared library supplies keep rules for serialized widget and notification enums that Android can retain in pending intents across app upgrades. [Consumer rules](../RandomImageIdea/randomImageLib/consumer-rules.pro)
 
 ## Architecture
 
