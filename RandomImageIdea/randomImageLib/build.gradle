@@ -28,11 +28,27 @@ android {
         targetSdk 36
     }
     testOptions {
+        unitTests.includeAndroidResources = true
         targetSdk = 36
     }
 }
 
+configurations {
+    robolectricSdk
+    robolectricLegacySdk
+    [robolectricSdk, robolectricLegacySdk].each { sdk ->
+        sdk.canBeConsumed = false
+        sdk.transitive = false
+    }
+}
+
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.16.1'
+    // Android 9 covers filesystem discovery and legacy backups. Android 14 covers current Android flows.
+    robolectricLegacySdk 'org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7'
+    robolectricSdk 'org.robolectric:android-all-instrumented:14-robolectric-10818077-i7'
+
     implementation 'pl.droidsonroids.gif:android-gif-drawable:1.2.32'
     implementation files('libs/annotations.jar')
     implementation files('libs/sdk-v1.0.0.jar')
@@ -42,4 +58,17 @@ dependencies {
     implementation 'androidx.fragment:fragment:1.9.1'
     implementation 'androidx.exifinterface:exifinterface:1.4.2'
     implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.8.22"))
+}
+
+// Use Gradle's repository configuration and cache to provision Robolectric's framework.
+def robolectricSdkDirectory = layout.buildDirectory.dir('robolectric-sdk')
+def prepareRobolectricSdk = tasks.register('prepareRobolectricSdk', Sync) {
+    from configurations.robolectricSdk, configurations.robolectricLegacySdk
+    into robolectricSdkDirectory
+}
+
+tasks.withType(Test).configureEach {
+    dependsOn prepareRobolectricSdk
+    inputs.dir robolectricSdkDirectory
+    systemProperty 'robolectric.dependency.dir', robolectricSdkDirectory.get().asFile.absolutePath
 }
