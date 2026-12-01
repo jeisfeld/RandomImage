@@ -241,7 +241,7 @@ public class NotificationSettingsActivity extends BasePreferenceActivity {
 	private Header createHeaderForNotification(final int notificationId, final int index) {
 		Header header = new Header();
 		header.id = notificationId;
-		header.fragment = "de.jeisfeld.randomimage.notifications.NotificationConfigurationFragment";
+		header.fragment = NotificationConfigurationFragment.class.getName();
 
 		Bundle arguments = new Bundle();
 		arguments.putInt(NotificationConfigurationFragment.STRING_NOTIFICATION_ID, notificationId);

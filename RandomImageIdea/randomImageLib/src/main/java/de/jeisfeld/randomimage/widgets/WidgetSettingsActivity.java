@@ -118,19 +118,19 @@ public class WidgetSettingsActivity extends BasePreferenceActivity implements Ch
 		String fragmentString = null;
 		if (widgetClass.equals(MiniWidget.class)) {
 			widgetNameResourceId = R.string.mini_widget_display_name;
-			fragmentString = "de.jeisfeld.randomimage.widgets.MiniWidgetConfigurationFragment";
+			fragmentString = MiniWidgetConfigurationFragment.class.getName();
 		}
 		else if (widgetClass.equals(ImageWidget.class)) {
 			widgetNameResourceId = R.string.image_widget_display_name;
-			fragmentString = "de.jeisfeld.randomimage.widgets.ImageWidgetConfigurationFragment";
+			fragmentString = ImageWidgetConfigurationFragment.class.getName();
 		}
 		else if (widgetClass.equals(StackedImageWidget.class)) {
 			widgetNameResourceId = R.string.stacked_image_widget_display_name;
-			fragmentString = "de.jeisfeld.randomimage.widgets.StackedImageWidgetConfigurationFragment";
+			fragmentString = StackedImageWidgetConfigurationFragment.class.getName();
 		}
 		else if (widgetClass.equals(ShortcutDummyWidget.class)) {
 			widgetNameResourceId = R.string.shortcut_display_name;
-			fragmentString = "de.jeisfeld.randomimage.widgets.MiniWidgetConfigurationFragment";
+			fragmentString = MiniWidgetConfigurationFragment.class.getName();
 		}
 
 		String title = PreferenceUtil.getIndexedSharedPreferenceString(R.string.key_widget_display_name, appWidgetId);

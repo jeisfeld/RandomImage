@@ -40,7 +40,7 @@ gradle :randomImage:assembleRelease :randomImagePro:assembleRelease
 
 Find the APKs under each app module's `build/outputs/apk/release/` directory. The checkout builds unsigned release APKs. Sign a copy for device testing, then run the device smoke tests below against that copy. Keep each release's `build/outputs/mapping/release/mapping.txt` with its APK so stack traces can be retraced.
 
-The shared library supplies keep rules for serialized widget and notification enums that Android can retain in pending intents across app upgrades. [Consumer rules](../RandomImageIdea/randomImageLib/consumer-rules.pro)
+The shared library supplies keep rules for serialized widget and notification enums that Android can retain in pending intents across app upgrades. It also preserves the names and public no-argument constructors of the four configuration fragments that Android's `PreferenceActivity` loads from settings headers. On a signed release build, open an entry from **Notification settings** and each widget type's entry from **Widget settings** to exercise that path. [Consumer rules](../RandomImageIdea/randomImageLib/consumer-rules.pro)
 
 ## Architecture
 
