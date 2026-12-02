@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Build a Google Play native debug-symbol ZIP for an existing RandomImage AAB."""
+"""Build a Google Play native debug-symbol ZIP from a bundle or the pinned GIF AAR."""
 
 import argparse
+from hashlib import sha256
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -25,20 +26,20 @@ def run(*command):
     return result.stdout.strip()
 
 
-def bundle_libraries(bundle):
+def native_libraries(package, prefix):
     libraries = {}
-    for entry in bundle.infolist():
+    for entry in package.infolist():
         if not entry.filename.endswith(".so"):
             continue
         path = PurePosixPath(entry.filename)
-        if path.parts[:2] != ("base", "lib") or len(path.parts) != 4 or path.name != LIBRARY:
-            raise RuntimeError(f"Unsupported native library in bundle: {entry.filename}")
-        abi = path.parts[2]
+        if path.parts[:-2] != prefix or path.name != LIBRARY:
+            raise RuntimeError(f"Unsupported native library: {entry.filename}")
+        abi = path.parts[-2]
         if abi not in ABIS or abi in libraries:
             raise RuntimeError(f"Unsupported or duplicate ABI: {abi}")
-        libraries[abi] = bundle.read(entry)
+        libraries[abi] = package.read(entry)
     if not libraries:
-        raise RuntimeError("The bundle does not contain the supported GIF library")
+        raise RuntimeError("No supported GIF native libraries found")
     return libraries
 
 
@@ -80,8 +81,9 @@ def build_symbol_file(abi, shipped, source, build, ndk, cmake, tools):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("bundle", type=Path, help="exact .aab uploaded to Google Play")
+    parser.add_argument("package", type=Path, help="release .aab or upstream GIF .aar")
     parser.add_argument("output", type=Path, help="destination .zip file")
+    parser.add_argument("--record-checksums", action="store_true", help="also write the Gradle .properties checksum file")
     parser.add_argument("--ndk", type=Path, required=True, help=f"Android NDK {NDK_VERSION} directory")
     parser.add_argument("--cmake", type=Path, required=True, help=f"Android SDK CMake {CMAKE_VERSION} directory")
     args = parser.parse_args()
@@ -90,10 +92,13 @@ def main():
     output = args.output.resolve()
 
     try:
-        if output.suffix != ".zip" or output == args.bundle.resolve():
+        prefixes = {".aab": ("base", "lib"), ".aar": ("jni",)}
+        if args.package.suffix not in prefixes:
+            raise RuntimeError("Provide a release .aab or upstream GIF .aar")
+        if output.suffix != ".zip" or output == args.package.resolve():
             raise RuntimeError("Choose a separate .zip output file")
-        with ZipFile(args.bundle) as bundle:
-            libraries = bundle_libraries(bundle)
+        with ZipFile(args.package) as package:
+            libraries = native_libraries(package, prefixes[args.package.suffix])
         properties = (ndk / "source.properties").read_text()
         if not re.search(rf"(?m)^Pkg\.Revision\s*=\s*{re.escape(NDK_VERSION)}\s*$", properties):
             raise RuntimeError(f"Android NDK {NDK_VERSION} is required")
@@ -116,6 +121,13 @@ def main():
                 for abi, shipped in sorted(libraries.items()):
                     symbols = build_symbol_file(abi, shipped, source, build_root / abi, ndk, cmake, tools)
                     archive.write(symbols, f"{abi}/{LIBRARY}")
+            if args.record_checksums:
+                checksums = Path(stage) / "symbols.properties"
+                checksums.write_text("".join(
+                    f"{abi}/{LIBRARY}={sha256(shipped).hexdigest()}\n"
+                    for abi, shipped in sorted(libraries.items())
+                ), encoding="ascii")
+                os.replace(checksums, output.with_suffix(".properties"))
             os.replace(staged_zip, output)
     except (BadZipFile, OSError, RuntimeError, ValueError) as error:
         parser.exit(1, f"{error}\n")

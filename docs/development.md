@@ -44,17 +44,21 @@ The shared library supplies keep rules for serialized widget and notification en
 
 ### Native debug symbols for Google Play
 
-The GIF decoder is the native library in both RandomImage bundles. Its published AAR contains stripped binaries. Generate a separate Play Console symbol ZIP from the exact AAB for the release you want to symbolicate. The script rebuilds the pinned GIF source and requires a byte-for-byte match after stripping before it exports symbols.
+Both release bundles include native debug symbols in `BUNDLE-METADATA/com.android.tools.build.debugsymbols/`. Gradle checks the GIF decoder binaries against the recorded SHA-256 hashes before packaging the symbols. Upload the release AAB as usual. The symbol source files are shared by both editions. [Symbol archive and checksums](../RandomImageIdea/randomImageLib/native-debug-symbols/)
+
+The published GIF AAR contains stripped binaries. The generator rebuilds the pinned GIF source and requires a byte-for-byte match after stripping before it exports symbols. If the GIF dependency changes, update the source and toolchain pins as needed, regenerate the archive and checksums from the upstream AAR, and update the symbol filenames in `RandomImageIdea/build.gradle`.
 
 On Linux, install Android NDK 29.0.14206865 and SDK CMake 4.1.2 with Ninja. Run the following from the repository root with Python 3 and Git available.
 
 ```sh
-python3 scripts/native_debug_symbols.py path/to/uploaded-release.aab native-debug-symbols.zip \
+python3 scripts/native_debug_symbols.py path/to/android-gif-drawable-1.2.32.aar \
+  RandomImageIdea/randomImageLib/native-debug-symbols/android-gif-drawable-1.2.32.zip \
+  --record-checksums \
   --ndk "$ANDROID_HOME/ndk/29.0.14206865" \
   --cmake "$ANDROID_HOME/cmake/4.1.2"
 ```
 
-Attach the ZIP to the corresponding version in Play Console's **App bundle explorer**. This works for an already uploaded bundle with matching binaries and needs no new version code. The same ZIP can be used for both editions when their native libraries are identical. Generate it again from each release bundle to verify the match. [Android native debug symbols guide](https://developer.android.com/build/include-native-symbols)
+For an older release that needs a separate ZIP, use the exact uploaded AAB as input and omit `--record-checksums`. Attach the ZIP to that version in Play Console's **App bundle explorer**. [Android native debug symbols guide](https://developer.android.com/build/include-native-symbols)
 
 ## Architecture
 

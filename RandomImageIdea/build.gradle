@@ -1,3 +1,9 @@
+import com.android.build.api.artifact.MultipleArtifact
+import com.android.build.api.artifact.SingleArtifact
+import java.security.MessageDigest
+import java.util.zip.ZipFile
+import javax.inject.Inject
+
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 buildscript {
     repositories {
@@ -16,3 +22,72 @@ allprojects {
     }
 }
 
+abstract class StageGifDebugSymbols extends DefaultTask {
+    @InputDirectory
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract DirectoryProperty getMergedNativeLibraries()
+
+    @InputFile
+    @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getSymbolArchive()
+
+    @InputFile
+    @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getLibraryChecksums()
+
+    @OutputDirectory
+    abstract DirectoryProperty getMetadataDirectory()
+
+    @Inject
+    abstract FileSystemOperations getFileSystemOperations()
+
+    @TaskAction
+    void stage() {
+        File libraries = mergedNativeLibraries.dir('lib').get().asFile
+        def checksums = new Properties()
+        libraryChecksums.get().asFile.withInputStream { checksums.load(it) }
+        File output = metadataDirectory.get().asFile
+        fileSystemOperations.delete { delete(output) }
+        output.mkdirs()
+
+        new ZipFile(symbolArchive.get().asFile).withCloseable { archive ->
+            checksums.stringPropertyNames().sort().each { path ->
+                File library = new File(libraries, path)
+                if (!library.isFile() || StageGifDebugSymbols.checksum(library) != checksums.getProperty(path)) {
+                    throw new GradleException("Native library ${path} differs from its verified debug symbols. " +
+                            "Regenerate the symbol archive and checksums as described in docs/development.md.")
+                }
+
+                def entry = archive.getEntry(path)
+                if (entry == null) {
+                    throw new GradleException("Missing native debug symbols for ${path}")
+                }
+                File symbolFile = new File(output, path + '.dbg')
+                symbolFile.parentFile.mkdirs()
+                archive.getInputStream(entry).withCloseable { input ->
+                    symbolFile.withOutputStream { input.transferTo(it) }
+                }
+            }
+        }
+    }
+
+    private static String checksum(File library) {
+        return HexFormat.of().formatHex(MessageDigest.getInstance('SHA-256').digest(library.bytes))
+    }
+}
+
+subprojects {
+    plugins.withId('com.android.application') {
+        androidComponents.onVariants(androidComponents.selector().withBuildType('release')) { variant ->
+            def gifSymbols = rootProject.layout.projectDirectory.dir('randomImageLib/native-debug-symbols')
+            def stageSymbols = tasks.register("stage${variant.name.capitalize()}GifDebugSymbols", StageGifDebugSymbols) {
+                mergedNativeLibraries.set(variant.artifacts.get(SingleArtifact.MERGED_NATIVE_LIBS.INSTANCE))
+                symbolArchive.set(gifSymbols.file('android-gif-drawable-1.2.32.zip'))
+                libraryChecksums.set(gifSymbols.file('android-gif-drawable-1.2.32.properties'))
+            }
+            variant.artifacts.use(stageSymbols)
+                    .wiredWith { it.metadataDirectory }
+                    .toAppendTo(MultipleArtifact.NATIVE_DEBUG_METADATA.INSTANCE)
+        }
+    }
+}
