@@ -42,6 +42,20 @@ Find the APKs under each app module's `build/outputs/apk/release/` directory. Th
 
 The shared library supplies keep rules for serialized widget and notification enums that Android can retain in pending intents across app upgrades. It also preserves the names and public no-argument constructors of the four configuration fragments that Android's `PreferenceActivity` loads from settings headers. On a signed release build, open an entry from **Notification settings** and each widget type's entry from **Widget settings** to exercise that path. [Consumer rules](../RandomImageIdea/randomImageLib/consumer-rules.pro)
 
+### Native debug symbols for Google Play
+
+The GIF decoder is the native library in both RandomImage bundles. Its published AAR contains stripped binaries. Generate a separate Play Console symbol ZIP from the exact AAB for the release you want to symbolicate. The script rebuilds the pinned GIF source and requires a byte-for-byte match after stripping before it exports symbols.
+
+On Linux, install Android NDK 29.0.14206865 and SDK CMake 4.1.2 with Ninja. Run the following from the repository root with Python 3 and Git available.
+
+```sh
+python3 scripts/native_debug_symbols.py path/to/uploaded-release.aab native-debug-symbols.zip \
+  --ndk "$ANDROID_HOME/ndk/29.0.14206865" \
+  --cmake "$ANDROID_HOME/cmake/4.1.2"
+```
+
+Attach the ZIP to the corresponding version in Play Console's **App bundle explorer**. This works for an already uploaded bundle with matching binaries and needs no new version code. The same ZIP can be used for both editions when their native libraries are identical. Generate it again from each release bundle to verify the match. [Android native debug symbols guide](https://developer.android.com/build/include-native-symbols)
+
 ## Architecture
 
 | Area | Main classes | Responsibility |
