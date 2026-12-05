@@ -139,36 +139,46 @@ public final class MediaStoreUtil {
 	/**
 	 * Get the list of all image paths.
 	 *
-	 * @return The list of all image paths.
+	 * @return The list of all image paths, or null if shared storage is unavailable.
 	 */
 	@RequiresApi(api = VERSION_CODES.KITKAT)
 	public static List<String> getAllImagePaths() {
 		ContentResolver resolver = Application.getAppContext().getContentResolver();
-		String[] projection = {
-				MediaColumns.DATA
-		};
-		List<String> result = null;
-		try (Cursor cursor = resolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, projection, null, null, null)) {
-			result = new ArrayList<>();
-			if (cursor != null) {
-				while (cursor.moveToNext()) {
-					result.add(cursor.getString(0));
+		try {
+			try {
+				return queryImagePaths(resolver, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+			}
+			catch (IllegalArgumentException e) {
+				if (SystemUtil.isAtLeastVersion(VERSION_CODES.Q)) {
+					return queryImagePaths(resolver, MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY));
 				}
+				throw e;
 			}
 		}
 		catch (IllegalArgumentException e) {
-			if (SystemUtil.isAtLeastVersion(VERSION_CODES.Q))
-				try (Cursor cursor = resolver.query(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
-						projection, null, null, null)) {
-					result = new ArrayList<>();
-					if (cursor != null) {
-						while (cursor.moveToNext()) {
-							result.add(cursor.getString(0));
-						}
-					}
-				}
+			Log.w(Application.TAG, "Unable to query MediaStore image paths", e);
+			return null;
 		}
-		return result;
+	}
+
+	/**
+	 * Query MediaStore for image paths on the given volume.
+	 *
+	 * @param resolver the content resolver.
+	 * @param uri the URI of the image collection.
+	 * @return The image paths, or null if the query returned no cursor.
+	 */
+	private static List<String> queryImagePaths(final ContentResolver resolver, final Uri uri) {
+		try (Cursor cursor = resolver.query(uri, new String[]{MediaColumns.DATA}, null, null, null)) {
+			if (cursor == null) {
+				return null;
+			}
+			List<String> paths = new ArrayList<>();
+			while (cursor.moveToNext()) {
+				paths.add(cursor.getString(0));
+			}
+			return paths;
+		}
 	}
 
 	/**

@@ -550,15 +550,30 @@ public final class ImageUtil {
 				permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED)))
 				|| (!SystemUtil.isAtLeastVersion(VERSION_CODES.TIRAMISU) && (ContextCompat.checkSelfPermission(Application.getAppContext(),
 				permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED))) {
+			final long parsingTimestamp;
 			synchronized (FOLDER_IMAGE_MAP) {
-				if (System.currentTimeMillis() < mLastParsingTimestamp + REPARSING_INTERVAL_2 && !force) {
+				parsingTimestamp = System.currentTimeMillis();
+				if (parsingTimestamp < mLastParsingTimestamp + REPARSING_INTERVAL_2 && !force) {
 					return;
 				}
-				mLastParsingTimestamp = System.currentTimeMillis();
+				mLastParsingTimestamp = parsingTimestamp;
 			}
+			List<String> imagePaths = MediaStoreUtil.getAllImagePaths();
+			if (imagePaths == null) {
+				synchronized (FOLDER_IMAGE_MAP) {
+					if (mLastParsingTimestamp == parsingTimestamp) {
+						mLastParsingTimestamp = 0;
+					}
+				}
+				if (listener != null && handler != null) {
+					ArrayList<String> imageFolders = PreferenceUtil.getSharedPreferenceStringList(R.string.key_all_image_folders);
+					handler.post(() -> listener.handleImageFolders(imageFolders));
+				}
+				return;
+			}
+
 			Map<String, List<String>> tempFolderImageMap = new HashMap<>();
 			Map<String, List<String>> tempFolderRecursiveMap = new HashMap<>();
-			List<String> imagePaths = MediaStoreUtil.getAllImagePaths();
 			List<String> sdPaths = FileUtil.getExtSdCardPaths();
 			sdPaths.add(FileUtil.SD_CARD_PATH);
 
