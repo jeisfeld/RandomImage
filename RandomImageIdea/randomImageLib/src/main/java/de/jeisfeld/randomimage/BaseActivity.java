@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
+import de.jeisfeld.randomimage.util.WindowUtil;
 
 /**
  * Base class of activities within the app.
@@ -22,6 +23,9 @@ public abstract class BaseActivity extends Activity {
 	@Override
 	protected void onCreate(@Nullable final Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
+		if (getActionBar() != null) {
+			WindowUtil.applyContentInsets(this);
+		}
 
 		// Update title - required for custom locale on Android N
 		try {

@@ -42,7 +42,6 @@ public class NotificationConfigurationActivity extends StartActivity {
 			requestNotificationPermission();
 			return;
 		}
-		getWindow().getDecorView().setFitsSystemWindows(true);
 
 		setResult(RESULT_CANCELED);
 

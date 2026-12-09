@@ -4,6 +4,7 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Matrix;
+import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -12,10 +13,14 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 
 import java.io.File;
 import java.time.Duration;
 
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import de.jeisfeld.randomimage.util.PreferenceUtil;
 import de.jeisfeld.randomimage.view.PinchImageView;
 import de.jeisfeld.randomimagelib.R;
@@ -46,6 +51,8 @@ public class DisplayRandomImageActivityTest extends AndroidAppTest {
 			PinchImageView imageView = loadedImage(viewer);
 			assertEquals(first.getAbsolutePath(), imageView.getPathName());
 			assertEquals(Color.WHITE, ((ColorDrawable) imageView.getBackground()).getColor());
+			View content = viewer.findViewById(android.R.id.content);
+			assertEquals(Color.WHITE, ((ColorDrawable) content.getBackground()).getColor());
 			assertTrue("Fitted image leaves room for the background",
 					imageView.getDrawable().getIntrinsicHeight() * scale(imageView) < imageView.getHeight());
 
@@ -55,6 +62,53 @@ public class DisplayRandomImageActivityTest extends AndroidAppTest {
 			awaitUi("Tap shows the next file in the sorted cycle", () ->
 					second.getAbsolutePath().equals(currentImage(viewer).getPathName()));
 		}
+	}
+
+	@Test
+	public void photoFillsTheWindowWithSystemBarsHiddenAndShown() throws Exception {
+		File first = image("trips/a.png");
+		createList("Trips", first);
+		PreferenceUtil.setSharedPreferenceBoolean(R.string.key_pref_detail_change_with_tap, false);
+
+		try (ActivityController<DisplayRandomImageActivity> controller = openViewer(first)) {
+			DisplayRandomImageActivity viewer = controller.get();
+			View content = viewer.findViewById(android.R.id.content);
+			PinchImageView imageView = loadedImage(viewer);
+			assertEquals(WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS,
+					viewer.getWindow().getAttributes().layoutInDisplayCutoutMode);
+			Insets statusBar = Insets.of(0, 24, 0, 0);
+			Insets navigationBar = Insets.of(0, 0, 32, 0);
+			WindowInsetsCompat.Builder insets = new WindowInsetsCompat.Builder()
+					.setInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars(), statusBar)
+					.setInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars(), navigationBar)
+					.setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.of(18, 0, 0, 0))
+					.setInsetsIgnoringVisibility(WindowInsetsCompat.Type.displayCutout(), Insets.of(18, 0, 0, 0));
+			ViewCompat.dispatchApplyWindowInsets(content, insets.build());
+			assertPhotoFillsContent(content, imageView);
+			float originalScale = scale(imageView);
+
+			long down = SystemClock.uptimeMillis();
+			touch(imageView, down, MotionEvent.ACTION_DOWN, 160);
+			touch(imageView, down, MotionEvent.ACTION_UP, 160);
+			ViewCompat.dispatchApplyWindowInsets(content, insets
+					.setInsets(WindowInsetsCompat.Type.statusBars(), statusBar)
+					.setInsets(WindowInsetsCompat.Type.navigationBars(), navigationBar)
+					.setVisible(WindowInsetsCompat.Type.systemBars(), true)
+					.build());
+			assertPhotoFillsContent(content, imageView);
+			assertEquals(originalScale, scale(imageView), 0f);
+		}
+	}
+
+	private static void assertPhotoFillsContent(final View content, final PinchImageView image) {
+		int width = 320;
+		int height = 480;
+		content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+				View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+		content.layout(0, 0, width, height);
+		Rect photoBounds = new Rect();
+		image.getHitRect(photoBounds);
+		assertEquals(new Rect(0, 0, width, height), photoBounds);
 	}
 
 	@Test

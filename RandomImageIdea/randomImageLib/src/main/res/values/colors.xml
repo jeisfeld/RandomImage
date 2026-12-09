@@ -6,4 +6,6 @@
     <color name="folder_recursive_foreground">#E8B086</color>
     <color name="list_background">#9DB2FF</color>
     <color name="list_foreground">#CCD7FF</color>
+    <!-- Android 6 and 7 only support light navigation icons. -->
+    <color name="viewer_navigation_bar">@android:color/black</color>
 </resources>

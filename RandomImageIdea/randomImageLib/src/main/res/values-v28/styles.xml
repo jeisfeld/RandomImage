@@ -9,16 +9,6 @@
         <item name="android:textAppearanceSmallPopupMenu">@style/TextAppearanceSmallCustomOverflowMenu</item>
     </style>
 
-    <style name="AppBaseTheme.Fullscreen" parent="android:Theme.Material.NoActionBar.Fullscreen">
-        <item name="android:navigationBarColor">@android:color/background_dark</item>
-        <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
-        <item name="android:windowTranslucentNavigation">false</item>
-        <item name="android:windowTranslucentStatus">true</item>
-        <item name="android:textAppearanceLargePopupMenu">@style/TextAppearanceLargeCustomOverflowMenu</item>
-        <item name="android:textAppearanceSmallPopupMenu">@style/TextAppearanceSmallCustomOverflowMenu</item>
-    </style>
-
     <style name="TextAppearanceSmallCustomOverflowMenu" parent="@android:style/TextAppearance.Material.Widget.PopupMenu.Small">
         <item name="android:textColor">@android:color/white</item>
     </style>
@@ -30,4 +20,9 @@
     <style name="AppTheme.Dialog" parent="android:Theme.Material.Dialog" />
 
     <style name="AppTheme.Dialog.NoActionBar.MinWidth" parent="android:Theme.Material.Dialog.NoActionBar.MinWidth" />
+
+    <!-- Android 9 and 10 only support drawing into cutouts on the short edges. -->
+    <style name="AppTheme.Viewer" parent="AppTheme.ViewerBase">
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
 </resources>

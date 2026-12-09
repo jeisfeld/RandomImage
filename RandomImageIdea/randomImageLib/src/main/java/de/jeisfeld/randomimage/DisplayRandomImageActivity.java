@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
+import androidx.core.graphics.ColorUtils;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -67,13 +68,6 @@ import de.jeisfeld.randomimage.widgets.MiniWidget;
 import de.jeisfeld.randomimage.widgets.ShortcutDummyWidget;
 import de.jeisfeld.randomimage.widgets.WidgetAlarmReceiver;
 import de.jeisfeld.randomimagelib.R;
-
-import static android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
-import static android.view.View.SYSTEM_UI_FLAG_IMMERSIVE;
-import static android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-import static android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-import static android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS;
-import static android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
 
 /**
  * Display a random image.
@@ -194,14 +188,9 @@ public class DisplayRandomImageActivity extends StartActivity {
 	private int mNextCacheIndex = 2;
 
 	/**
-	 * Flag indicating if current view has dark background.
+	 * Flag indicating if the system bars should be hidden.
 	 */
-	private boolean mIsDark = false;
-
-	/**
-	 * Flag indicating if the navigation bar should be hidden.
-	 */
-	private boolean mHideNavigationBar = false;
+	private boolean mHideSystemBars;
 
 	/**
 	 * The direction of the last fling movement.
@@ -405,7 +394,6 @@ public class DisplayRandomImageActivity extends StartActivity {
 			mNextCacheIndex = savedInstanceState.getInt("nextCacheIndex");
 			mIsGoingBackward = savedInstanceState.getBoolean("isGoingBackward");
 			mRandomFileProvider = savedInstanceState.getParcelable("randomFileProvider");
-			mHideNavigationBar = savedInstanceState.getBoolean("hideNavigationBar");
 			mChangeByTimeoutHandler.mActiveRuntime = savedInstanceState.getLong("changeByTimeoutHandler.activeRuntime");
 			mDisplayHint = false;
 		}
@@ -441,7 +429,12 @@ public class DisplayRandomImageActivity extends StartActivity {
 		else {
 			configureWidgetProperties();
 		}
-		mHideNavigationBar = !mChangeImageWithSingleTap;
+		mHideSystemBars = savedInstanceState == null ? !mChangeImageWithSingleTap
+				: savedInstanceState.getBoolean("hideNavigationBar", !mChangeImageWithSingleTap);
+		// Android 15 and later already lay out the viewer edge-to-edge.
+		if (VERSION.SDK_INT < VERSION_CODES.VANILLA_ICE_CREAM) {
+			WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+		}
 
 		if (mScaleType == ScaleType.TURN_FIT || mScaleType == ScaleType.TURN_STRETCH) {
 			int orientation = getResources().getConfiguration().orientation;
@@ -525,17 +518,21 @@ public class DisplayRandomImageActivity extends StartActivity {
 	public final void setContentView(final View view) {
 		super.setContentView(view);
 		if (view instanceof PinchImageView) {
-			// Update navigation bar color
-			int backgroundColor = ((PinchImageView) view).getBackgroundColor();
-			String fileName = ((PinchImageView) view).getPathName();
+			PinchImageView imageView = (PinchImageView) view;
+			int backgroundColor = imageView.getBackgroundColor();
+			View content = findViewById(android.R.id.content);
+			content.setBackgroundColor(backgroundColor);
 
-			getWindow().setNavigationBarColor(backgroundColor);
-			getWindow().setStatusBarColor(backgroundColor);
+			// Use the configured photo background to choose the system bar icon colors.
+			int barBackground = ColorUtils.compositeColors(backgroundColor, Color.BLACK);
+			boolean lightBackground = ColorUtils.calculateContrast(Color.BLACK, barBackground)
+					>= ColorUtils.calculateContrast(Color.WHITE, barBackground);
+			WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), content);
+			controller.setAppearanceLightStatusBars(lightBackground);
+			controller.setAppearanceLightNavigationBars(lightBackground);
 
-			mIsDark = Color.red(backgroundColor) + Color.green(backgroundColor) + Color.blue(backgroundColor) <= 384; // MAGIC_NUMBER
-			setNavigationBarFlags();
-
-			sendNotificationBroadcast(mListName, fileName, backgroundColor, false);
+			imageView.showFullResolutionSnapshot();
+			sendNotificationBroadcast(mListName, imageView.getPathName(), backgroundColor, false);
 		}
 	}
 
@@ -560,34 +557,17 @@ public class DisplayRandomImageActivity extends StartActivity {
 
 
 	/**
-	 * Set system flags for navigation bar.
+	 * Show or hide system bars over the full-screen photo.
 	 */
-	private void setNavigationBarFlags() {
-		int flag = FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS;
-		WindowInsetsControllerCompat windowInsetsController =
-				WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-
-		if (!mIsDark && VERSION.SDK_INT >= VERSION_CODES.O) {
-			flag |= SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-			flag |= SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-		}
-
-		if (VERSION.SDK_INT >= VERSION_CODES.P) {
-			if (mHideNavigationBar) {
-				getWindow().getAttributes().layoutInDisplayCutoutMode = LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-			}
-		}
-
-		if (mHideNavigationBar) {
-			flag |= SYSTEM_UI_FLAG_HIDE_NAVIGATION | SYSTEM_UI_FLAG_IMMERSIVE;
-			windowInsetsController.hide(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+	private void updateSystemBars() {
+		View content = findViewById(android.R.id.content);
+		WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), content);
+		if (mHideSystemBars) {
+			controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+			controller.hide(WindowInsetsCompat.Type.systemBars());
 		}
 		else {
-			windowInsetsController.show(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-		}
-		getWindow().getDecorView().setSystemUiVisibility(flag);
-		if (mCurrentImageView != null) {
-			mCurrentImageView.showFullResolutionSnapshot();
+			controller.show(WindowInsetsCompat.Type.systemBars());
 		}
 	}
 
@@ -779,7 +759,7 @@ public class DisplayRandomImageActivity extends StartActivity {
 	protected final void onResume() {
 		super.onResume();
 		mSavingInstanceState = false;
-		setNavigationBarFlags();
+		updateSystemBars();
 		mChangeByTimeoutHandler.resume();
 		registerSPenListener();
 		updateLinkedWidgetNotificationState(true);
@@ -1160,8 +1140,8 @@ public class DisplayRandomImageActivity extends StartActivity {
 			@Override
 			public boolean onSingleTapUp(final MotionEvent e) {
 				if (!mChangeImageWithSingleTap) {
-					mHideNavigationBar = !mHideNavigationBar;
-					setNavigationBarFlags();
+					mHideSystemBars = !mHideSystemBars;
+					updateSystemBars();
 					return true;
 				}
 
@@ -1217,7 +1197,7 @@ public class DisplayRandomImageActivity extends StartActivity {
 			outState.putInt("nextCacheIndex", mNextCacheIndex);
 			outState.putBoolean("isGoingBackward", mIsGoingBackward);
 			outState.putParcelable("randomFileProvider", mRandomFileProvider);
-			outState.putBoolean("hideNavigationBar", mHideNavigationBar);
+			outState.putBoolean("hideNavigationBar", mHideSystemBars);
 			outState.putLong("changeByTimeoutHandler.activeRuntime", mChangeByTimeoutHandler.mActiveRuntime);
 		}
 	}
